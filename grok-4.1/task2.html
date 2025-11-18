@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Grok's Shader Surprise 🔥</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+      canvas {
+        display: block;
+      }
+      #ui {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        color: rgba(255, 255, 255, 0.6);
+        pointer-events: none;
+        user-select: none;
+      }
+      h1 {
+        font-size: 1.2rem;
+        margin: 0;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+      }
+      p {
+        font-size: 0.8rem;
+        margin-top: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="ui">
+      <h1>Neural Flux</h1>
+      <p>Vertex Displacement & Fresnel Shading</p>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+      // Scene setup
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(window.devicePixelRatio);
+      document.body.appendChild(renderer.domElement);
+
+      const clock = new THREE.Clock();
+
+      // Full-screen quad
+      const geometry = new THREE.PlaneGeometry(2, 2);
+
+      const uniforms = {
+        iTime: { value: 0 },
+        iResolution: {
+          value: new THREE.Vector3(window.innerWidth, window.innerHeight, 1),
+        },
+      };
+
+      const material = new THREE.ShaderMaterial({
+        vertexShader: `
+          void main() {
+            gl_Position = vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          uniform float iTime;
+          uniform vec3 iResolution;
+
+          vec3 palette(float t) {
+            vec3 a = vec3(0.731, 0.347, 0.962);
+            vec3 b = vec3(0.326, 0.379, 0.768);
+            vec3 c = vec3(0.940, 0.785, 1.000);
+            vec3 d = vec3(0.000, 0.216, 0.427);
+            return a + b * cos(6.28318 * (c * t + d));
+          }
+
+          void main() {
+            vec2 uv = (gl_FragCoord.xy * 2.0 - iResolution.xy) / iResolution.y;
+
+            vec2 uv0 = uv;
+            vec3 finalColor = vec3(0.0);
+
+            for (float i = 0.0; i < 4.0; i++) {
+              uv = fract(uv * (1.5 + 0.3 * sin(iTime * 0.2))) - 0.5;
+
+              float d = length(uv) * exp(-length(uv0) * (0.8 + 0.4 * sin(iTime * 0.1)));
+
+              vec3 col = palette(length(uv0) + i * 0.4 + iTime * 0.4);
+
+              d = sin(d * 8.0 + iTime * 3.0) / 8.0;
+              d = abs(d);
+
+              d = pow(0.007 / d, 1.25);
+
+              finalColor += col * d;
+            }
+
+            gl_FragColor = vec4(finalColor, 1.0);
+          }
+        `,
+        uniforms,
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      scene.add(mesh);
+
+      // Resize handler
+      window.addEventListener("resize", () => {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        uniforms.iResolution.value.set(
+          window.innerWidth,
+          window.innerHeight,
+          1
+        );
+      });
+
+      // Animation loop
+      function animate() {
+        requestAnimationFrame(animate);
+
+        uniforms.iTime.value = clock.getElapsedTime();
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    </script>
+  </body>
+</html>
